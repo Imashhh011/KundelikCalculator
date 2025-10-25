@@ -1,0 +1,171 @@
+
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Калькулятор итоговой оценки</title>
+<style>
+  body{background:#0b0b0b;color:#fff;font-family:Arial,Helvetica,sans-serif;display:flex;justify-content:center;padding:30px;}
+  .card{background:#161616;padding:18px;border-radius:10px;width:460px;box-shadow:0 6px 30px rgba(0,0,0,.6);}
+  h2{margin:0 0 12px 0;text-align:center;}
+  .section{background:#1e1e1e;padding:10px;border-radius:8px;margin:10px 0;}
+  .row{display:flex;gap:8px;align-items:center;margin:8px 0;}
+  input{background:#0f0f0f;border:1px solid #333;color:#fff;padding:6px;border-radius:6px;text-align:center;width:92px;}
+  .small{width:38px;}
+  button{background:#0a84ff;border:none;color:#fff;padding:8px 10px;border-radius:6px;cursor:pointer;}
+  .btn-small{padding:6px 8px;font-size:13px;}
+  .remove{background:#cc3b3b;}
+  #result{margin-top:12px;padding:10px;background:#111;border-radius:6px;font-size:15px;}
+</style>
+</head>
+<body>
+  <div class="card">
+    <h2>Калькулятор итоговой оценки(Кунделик)</h2>
+
+    <div class="section">
+      <strong>ФО (оценки 1–10)</strong>
+      <div id="foList"></div>
+      <div style="margin-top:8px;">
+        <button onclick="addFO()">Добавить ФО</button>
+        <button class="btn-small" onclick="removeLastFO()">Удалить последнее</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <strong>СОР (балл / максимум)</strong>
+      <div id="sorList"></div>
+      <div style="margin-top:8px;">
+        <button onclick="addSOR()">Добавить СОР</button>
+        <button class="btn-small" onclick="removeLastSOR()">Удалить последнее</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <strong>СОЧ (одно)</strong>
+      <div class="row">
+        <input id="sochScore" type="number" min="0" placeholder="Баллы">
+        <span>/</span>
+        <input id="sochMax" type="number" min="1" placeholder="Максимум" value="25">
+      </div>
+    </div>
+
+    <div style="text-align:center;margin-top:8px;">
+      <button onclick="calculate()">Посчитать итог</button>
+    </div>
+
+    <div id="result"></div>
+  </div>
+
+<script>
+  const foList = document.getElementById('foList');
+  const sorList = document.getElementById('sorList');
+  const resultDiv = document.getElementById('result');
+
+  // добавить поле ФО
+  function addFO(value='') {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML = `
+      <input type="number" min="1" max="10" class="fo" placeholder="ФО" value="${value}">
+      <button class="remove btn-small remove" onclick="this.parentElement.remove()">x</button>
+    `;
+    foList.appendChild(div);
+  }
+
+  // добавить поле СОР
+  function addSOR(score='', max='') {
+    const div = document.createElement('div');
+    div.className = 'row';
+    div.innerHTML = `
+      <input type="number" min="0" class="sorScore" placeholder="Баллы" value="${score}">
+      <span>/</span>
+      <input type="number" min="1" class="sorMax" placeholder="Макс" value="${max}">
+      <button class="remove btn-small remove" onclick="this.parentElement.remove()">x</button>
+    `;
+    sorList.appendChild(div);
+  }
+
+  function removeLastFO() {
+    const items = foList.querySelectorAll('.row');
+    if (items.length) items[items.length-1].remove();
+  }
+  function removeLastSOR() {
+    const items = sorList.querySelectorAll('.row');
+    if (items.length) items[items.length-1].remove();
+  }
+
+  // округление до 1 десятичной (с нормальным Math.round)
+  function roundOneDec(x) {
+    return Math.round(x * 10) / 10;
+  }
+
+  function calculate() {
+    // --- ФО ---
+    const foEls = Array.from(document.querySelectorAll('.fo'))
+      .map(i => Number(i.value))
+      .filter(v => !isNaN(v) && v > 0);
+    let foContribution = 0;
+    if (foEls.length > 0) {
+      const avgFO = foEls.reduce((a,b)=>a+b,0) / foEls.length;
+      // Формула: (avgFO / 10) * 25  => вклад в % (0..25)
+      foContribution = (avgFO / 10) * 25;
+      foContribution = roundOneDec(foContribution);
+    }
+
+    // --- СОР ---
+    const sorScoreEls = Array.from(document.querySelectorAll('.sorScore'));
+    const sorMaxEls = Array.from(document.querySelectorAll('.sorMax'));
+    let sorContribution = 0;
+    if (sorScoreEls.length > 0) {
+      let sumPerc = 0;
+      let count = 0;
+      for (let i = 0; i < sorScoreEls.length; i++) {
+        const s = Number(sorScoreEls[i].value);
+        const m = Number(sorMaxEls[i].value);
+        if (!isNaN(s) && !isNaN(m) && m > 0) {
+          const perc = (s / m) * 100; // процент для этой СОР
+          sumPerc += perc;
+          count++;
+        }
+      }
+      if (count > 0) {
+        const avgPerc = sumPerc / count; // 0..100
+        sorContribution = avgPerc * 0.25; // вклад 0..25
+        sorContribution = roundOneDec(sorContribution);
+      }
+    }
+
+    // --- СОЧ ---
+    const sochScore = Number(document.getElementById('sochScore').value);
+    const sochMax = Number(document.getElementById('sochMax').value);
+    let sochContribution = 0;
+    if (!isNaN(sochScore) && !isNaN(sochMax) && sochMax > 0) {
+      // вклад = (score / max) * 50
+      sochContribution = (sochScore / sochMax) * 50;
+      sochContribution = roundOneDec(sochContribution);
+    }
+
+    // --- Итоговый процент ---
+    const finalPercentRaw = foContribution + sorContribution + sochContribution;
+    const finalPercent = roundOneDec(finalPercentRaw);
+
+    // --- Оценка 2..5 ---
+    let grade;
+    if (finalPercent < 40) grade = 2;
+    else if (finalPercent < 65) grade = 3;
+    else if (finalPercent < 85) grade = 4;
+    else grade = 5;
+
+    // Вывод — показываем с одной десятичной
+    resultDiv.innerHTML = `
+      <div><strong>ФО (вклад):</strong> ${foContribution.toFixed(1)}%</div>
+      <div><strong>СОР (вклад):</strong> ${sorContribution.toFixed(1)}%</div>
+      <div><strong>СОЧ (вклад):</strong> ${sochContribution.toFixed(1)}%</div>
+      <hr>
+      <div><strong>Итоговый процент:</strong> ${finalPercent.toFixed(1)}%</div>
+      <div><strong>Итоговая оценка:</strong> ${grade}</div>
+    `;
+  }
+</script>
+</body>
+</html>
